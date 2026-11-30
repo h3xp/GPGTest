@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPG WebApp Test</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>\uD83D\uDD10</text></svg>">
+<style>
+  :root {
+    --bg: #0f1420;
+    --panel: #171e2e;
+    --border: #2a3550;
+    --text: #e6ebf5;
+    --muted: #8b97b3;
+    --accent: #4f8cff;
+    --ok: #37c26e;
+    --err: #ff5c5c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px 16px 64px;
+  }
+  .container { max-width: 860px; margin: 0 auto; }
+  header { margin-bottom: 28px; }
+  h1 { font-size: 1.6rem; margin: 0 0 8px; }
+  .subtitle { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+  .badge {
+    display: inline-block; background: rgba(55, 194, 110, .12);
+    color: var(--ok); border: 1px solid rgba(55,194,110,.35);
+    padding: 2px 10px; border-radius: 999px; font-size: .75rem; margin-bottom: 16px;
+  }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 24px; }
+  .step-tab {
+    font-size: .75rem; color: var(--muted); border: 1px solid var(--border);
+    background: var(--panel); padding: 4px 10px; border-radius: 999px;
+  }
+  .step-tab.active { color: var(--text); border-color: var(--accent); background: rgba(79,140,255,.15); }
+  .step { display: none; }
+  .step:not([hidden]) { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  }
+  h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  textarea {
+    width: 100%; background: #10162a; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .8rem; resize: vertical; min-height: 110px;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  button {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 10px 18px; font-size: .95rem; cursor: pointer; font-weight: 600;
+  }
+  button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  button.secondary { background: #2a3550; }
+  button.secondary:hover { background: #35426a; }
+  .status { display: none; margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-size: .92rem; }
+  .status.visible { display: block; }
+  .status.ok { display: block; background: rgba(55,194,110,.12); border: 1px solid rgba(55,194,110,.35); color: var(--ok); }
+  .status.err { display: block; background: rgba(255,92,92,.1); border: 1px solid rgba(255,92,92,.35); color: var(--err); }
+  .error { display: none; color: var(--err); font-size: .9rem; margin-top: 10px; }
+  .error.visible { display: block; }
+  pre {
+    background: #10162a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; font-size: .78rem; overflow-x: auto; white-space: pre-wrap;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; margin: 12px 0;
+  }
+  .copy-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+  .copy-row button { padding: 6px 12px; font-size: .8rem; }
+  .cmd {
+    background: #10162a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .8rem; white-space: pre-wrap; margin: 12px 0; overflow-x: auto;
+  }
+  .secret-box {
+    background: rgba(79,140,255,.08); border: 1px solid rgba(79,140,255,.35);
+    border-radius: 8px; padding: 12px 14px; margin: 12px 0;
+  }
+  .secret-box .label { color: var(--muted); font-size: .8rem; }
+  .secret-box .value {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 1rem; letter-spacing: 1px; margin-top: 6px;
+  }
+  footer { margin-top: 32px; color: var(--muted); font-size: .8rem; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="badge">100 % lokal im Browser</span>
+    <h1>GPG WebApp Test</h1>
+    <p class="subtitle">
+      Verifiziere, dass du mit GPG/OpenPGP sicher verschlüsselt kommunizieren kannst.<br>
+      Alles läuft im Browser ab – keine Daten werden übertragen.
+    </p>
+  </header>
+
+  <div class="steps" id="step-tabs">
+    <span class="step-tab" data-step="step-1">1. Key</span>
+    <span class="step-tab" data-step="step-2">2. Verschlüsselung</span>
+    <span class="step-tab" data-step="step-3">3. Rückgabe</span>
+    <span class="step-tab" data-step="step-4">4. Ergebnis</span>
+  </div>
+
+  <!-- ============ Schritt 1: Public Key hinterlegen ============ -->
+  <section class="step" id="step-1">
+    <div class="card">
+      <h2>1. Deinen öffentlichen GPG-Key hinterlegen</h2>
+      <p class="hint">
+        Füge deinen öffentlichen Key ein (aus <code>gpg --armor --export <em>deine_email</em></code>
+        oder aus deinem Schlüsselbund kopiert). Der Key wird nur lokal im Browser gespeichert.
+      </p>
+      <textarea id="user-public-key" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----
+...
+-----END PGP PUBLIC KEY BLOCK-----"></textarea>
+      <div class="copy-row">
+        <button class="secondary" id="user-public-key-copy" type="button">Kopieren</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-save-key" type="button">Key speichern</button>
+      </div>
+      <p id="key-fingerprint" class="hint"></p>
+      <p class="error" id="err-key"></p>
+    </div>
+    <div class="card">
+      <h2>Nun den Test starten</h2>
+      <p class="hint">
+        Die WebApp erzeugt eine zufällige „Geheimbotschaft (Passwort)“, verschlüsselt sie
+        mit deinem Public Key und liefert dir die verschlüsselte Nachricht.
+      </p>
+      <div class="btn-row">
+        <button id="btn-start-test" type="button">Test starten</button>
+      </div>
+      <p class="status" id="status-1"></p>
+    </div>
+  </section>
+
+  <!-- ============ Schritt 2: verschlüsselte Nachricht ============ -->
+  <section class="step" id="step-2">
+    <div class="card">
+      <h2>2. Deine verschlüsselte Nachricht</h2>
+      <p class="hint">
+        Kopiere diese Nachricht und entschlüssle sie mit deinem eigenen GPG-Tool.
+        Darin findest du die „Geheimbotschaft (Passwort)“ sowie den Public Key der WebApp.
+      </p>
+      <textarea id="test-ciphertext" readonly></textarea>
+      <div class="copy-row">
+        <button id="test-ciphertext-copy" type="button">Kopieren</button>
+      </div>
+      <div class="cmd">gpg --decrypt --output decrypted.txt <code>deine_nachricht.txt</code></div>
+      <p class="status" id="status-2"></p>
+    </div>
+
+    <div class="card">
+      <p class="hint">
+        Entschlüssle die Nachricht und schaue dir die <strong>Geheimbotschaft</strong> sowie den
+        <strong>Public Key der WebApp</strong> an. Dann verschlüssle die Geheimbotschaft mit dem
+        Public Key der WebApp – im nächsten Schritt.
+      </p>
+      <div class="btn-row">
+        <button id="btn-next" type="button">Weiter: Geheimbotschaft verschlüsseln</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Schritt 3: Geheimbotschaft mit WebApp-Key verschlüsseln ============ -->
+  <section class="step" id="step-3">
+    <div class="card">
+      <h2>3. Geheimbotschaft mit dem Public Key der WebApp verschlüsseln</h2>
+      <p class="hint">
+        Verschlüssel jetzt die <strong>Geheimbotschaft</strong>, die du beim Entschlüsseln der
+        Nachricht aus Schritt 2 bekommen hast (nur die Zeichenkette, nichts anderes), mit dem
+        Public Key der WebApp. Der Public Key der WebApp steht ebenfalls in der entschlüsselten
+        Nachricht – speichere ihn in eine Datei <code>webapp_key.txt</code> und folge dann den
+        Befehlen – dabei ersetzt du <code>GEHEIMBOTSCHAFT</code> durch die Geheimbotschaft aus Schritt 2:
+      </p>
+      <div class="cmd" id="gpg-command"></div>
+      <div class="hint">
+        Der Flag <code>--trust-model always</code> ist nötig, weil der WebApp-Key noch nicht in deinem
+        Schlüsselbund vertraut ist – so bekommt gpg kein „Unusable public key". Das Ergebnis von
+        <code>geheim.gpg</code> trägst du unten ein.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Dein verschlüsseltes Ergebnis hier eintragen</h2>
+      <p class="hint">
+        Trage das Ergebnis deiner Verschlüsselung (armored „PGP MESSAGE")
+        ein. Die WebApp entschlüsselt sie mit ihrem eigenen Private Key und verifiziert die Geheimbotschaft.
+      </p>
+      <textarea id="submitted-ciphertext" placeholder="-----BEGIN PGP MESSAGE-----
+...
+-----END PGP MESSAGE-----"></textarea>
+      <div class="copy-row">
+        <button class="secondary" id="submitted-ciphertext-copy" type="button">Kopieren</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-submit-result" type="button">Ergebnis einreichen</button>
+      </div>
+      <p class="status" id="status-3"></p>
+    </div>
+  </section>
+
+  <!-- ============ Schritt 4: Ergebnis ============ -->
+  <section class="step" id="step-4">
+    <div class="card">
+      <h2>4. Test abgeschlossen ✔</h2>
+      <p class="status ok" id="status-4"></p>
+      <div class="btn-row">
+        <button id="btn-new-test" class="secondary" type="button">Neuen Test starten</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>
+      Wie funktioniert das?<br>
+      • Du hinterlegst deinen öffentlichen Key. Die App erzeugt eine Zufalls-Geheimbotschaft und
+      verschlüsselt sie mit deinem Key.<br>
+      • Du entschlüsselst die Nachricht und bekommst die Geheimbotschaft plus den Public Key der WebApp.<br>
+      • Du verschlüsselst die Geheimbotschaft mit dem Public Key der WebApp (mit deinem eigenen GPG-Tool)
+      und schickst das Ergebnis zurück.<br>
+      • Die WebApp entschlüsselt es mit ihrem eigenen Private Key und prüft die Geheimbotschaft.
+      Damit ist belegt, dass du GPG-verschlüsselt kommunizieren kannst.<br><br>
+      Hinweis: Diese App ist ein Testtool. Der Private Key der WebApp ist im App-Code eingebettet und nicht
+      für den produktiven Einsatz gedacht. Alle Berechnungen laufen lokal im Browser (OpenPGP.js / WebCrypto).
+    </p>
+  </footer>
+</div>
+
+<script src="assets/openpgp.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
